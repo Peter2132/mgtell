@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Управление брендами - PhoneShop</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        .navbar-brand {
+            font-weight: bold;
+        }
+        footer {
+            margin-top: auto;
+        }
+        .brand-card {
+            transition: transform 0.2s;
+            border-left: 4px solid #0dcaf0;
+        }
+        .brand-card:hover {
+            transform: translateY(-3px);
+        }
+        .stat-card {
+            border: none;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .flag-usa { background-image: url('https://flagcdn.com/w40/us.png'); }
+        .flag-kr { background-image: url('https://flagcdn.com/w40/kr.png'); }
+        .flag-cn { background-image: url('https://flagcdn.com/w40/cn.png'); }
+        .flag-ru { background-image: url('https://flagcdn.com/w40/ru.png'); }
+        .flag-eu { background-image: url('https://flagcdn.com/w40/eu.png'); }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/}">📱 PhoneShop</a>
+        <div class="navbar-nav ms-auto">
+            <a class="nav-link" th:href="@{/dashboard}">
+                <i class="bi bi-person-circle"></i> Личный кабинет
+            </a>
+        </div>
+    </div>
+</nav>
+
+<main class="container mt-4 flex-grow-1">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1><i class="bi bi-building"></i> Управление брендами</h1>
+        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addBrandModal">
+            <i class="bi bi-plus-circle"></i> Добавить бренд
+        </button>
+    </div>
+
+    <div id="messageAlert" class="alert alert-dismissible fade show" style="display: none;">
+        <span id="messageText"></span>
+        <button type="button" class="btn-close" onclick="hideMessage()"></button>
+    </div>
+
+
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="searchInput"
+                               placeholder="Поиск по названию бренда...">
+                        <button class="btn btn-outline-secondary" type="button" onclick="searchBrands()">
+                            Найти
+                        </button>
+                        <button class="btn btn-outline-secondary" type="button" onclick="clearSearch()">
+                            <i class="bi bi-x-circle"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-6 text-end">
+                    <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-outline-primary" onclick="sortByName()">
+                            <i class="bi bi-sort-alpha-down"></i> По названию
+                        </button>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="row" id="brandsContainer">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="bi bi-list-ul"></i> Список брендов</h5>
+                </div>
+                <div class="card-body">
+                    <div id="brandsList" class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Название</th>
+                                <th>Описание</th>
+                                <th>Действия</th>
+                            </tr>
+                            </thead>
+                            <tbody id="brandsTableBody">
+                            <tr id="loadingRow">
+                                <td colspan="6" class="text-center">
+                                    <div class="spinner-border text-info" role="status">
+                                        <span class="visually-hidden">Загрузка...</span>
+                                    </div>
+                                    <p class="mt-2">Загрузка брендов...</p>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <a th:href="@{/dashboard}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Назад в личный кабинет
+        </a>
+    </div>
+</main>
+
+
+<div class="modal fade" id="addBrandModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="bi bi-building-add"></i> Добавить новый бренд</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addBrandForm">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="name" class="form-label required">Название бренда</label>
+                            <input type="text" class="form-control" id="name" name="name"
+                                   required maxlength="100"
+                                   placeholder="Например: Apple">
+                            <div class="form-text">Максимум 100 символов</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="country" class="form-label">Страна</label>
+                            <select class="form-select" id="country" name="country">
+                                <option value="">Выберите страну...</option>
+                                <option value="США">США</option>
+                                <option value="Южная Корея">Южная Корея</option>
+                                <option value="Китай">Китай</option>
+                                <option value="Россия">Россия</option>
+                                <option value="Япония">Япония</option>
+                                <option value="Германия">Германия</option>
+                                <option value="Финляндия">Финляндия</option>
+                                <option value="Тайвань">Тайвань</option>
+                                <option value="Другая">Другая</option>
+                            </select>
+                            <div class="form-text">Можно ввести свою страну</div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Описание бренда</label>
+                        <textarea class="form-control" id="description" name="description"
+                                  rows="4" maxlength="1000"
+                                  placeholder="Описание бренда, история компании, особенности..."></textarea>
+                        <div class="form-text">
+                            <span id="charCount">0</span> / 1000 символов
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-success">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<div class="modal fade" id="editBrandModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-building-fill"></i> Редактировать бренд</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editBrandForm">
+                <input type="hidden" id="editBrandId">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="editName" class="form-label required">Название бренда</label>
+                            <input type="text" class="form-control" id="editName" name="name"
+                                   required maxlength="100">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="editCountry" class="form-label">Страна</label>
+                            <input type="text" class="form-control" id="editCountry" name="country"
+                                   maxlength="50" placeholder="Страна производителя">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="editDescription" class="form-label">Описание бренда</label>
+                        <textarea class="form-control" id="editDescription" name="description"
+                                  rows="4" maxlength="1000"></textarea>
+                        <div class="form-text">
+                            <span id="editCharCount">0</span> / 1000 символов
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info" id="phoneCountAlert" style="display: none;">
+                        <i class="bi bi-info-circle"></i>
+                        В этом бренде <span id="phonesCount">0</span> телефонов
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Сохранить изменения</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<footer class="bg-dark text-white py-4 mt-auto">
+    <div class="container text-center">
+        <p>&copy; 2025 PhoneShop. Все права защищены.</p>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let allBrands = [];
+    let currentSort = 'name';
+
+    function showMessage(message, type = 'success') {
+        const alert = document.getElementById('messageAlert');
+        const text = document.getElementById('messageText');
+        alert.className = `alert alert-${type} alert-dismissible fade show`;
+        alert.style.display = 'block';
+        text.textContent = message;
+
+        if (type === 'success') {
+            setTimeout(hideMessage, 5000);
+        }
+    }
+
+    function hideMessage() {
+        document.getElementById('messageAlert').style.display = 'none';
+    }
+
+    // Получение флага страны
+    function getCountryFlagClass(country) {
+        if (!country) return '';
+
+        const countryLower = country.toLowerCase();
+        if (countryLower.includes('сша') || countryLower.includes('америк')) return 'flag-usa';
+        if (countryLower.includes('корея') || countryLower.includes('korea')) return 'flag-kr';
+        if (countryLower.includes('китай') || countryLower.includes('china')) return 'flag-cn';
+        if (countryLower.includes('россия') || countryLower.includes('russia')) return 'flag-ru';
+        if (countryLower.includes('европ') || countryLower.includes('europe')) return 'flag-eu';
+        return '';
+    }
+
+
+    async function loadStats() {
+        try {
+
+            const statsResponse = await fetch('/api/v1/brands/stats');
+            if (statsResponse.ok) {
+                const stats = await statsResponse.json();
+                document.getElementById('totalBrands').textContent = stats.totalBrands || 0;
+            }
+
+
+            const phonesResponse = await fetch('/api/v1/phones');
+            if (phonesResponse.ok) {
+                const phones = await phonesResponse.json();
+                document.getElementById('phonesInBrands').textContent = phones.length || 0;
+
+
+                const countries = new Set();
+                phones.forEach(phone => {
+                    if (phone.brand && phone.brand.country) {
+                        countries.add(phone.brand.country);
+                    }
+                });
+                document.getElementById('uniqueCountries').textContent = countries.size;
+            }
+        } catch (error) {
+            console.error('Ошибка загрузки статистики:', error);
+        }
+    }
+
+
+    async function loadBrands() {
+        try {
+            const response = await fetch('/api/v1/brands');
+
+            if (!response.ok) {
+                throw new Error('Ошибка загрузки брендов: ' + response.status);
+            }
+
+            allBrands = await response.json();
+            displayBrands(allBrands);
+        } catch (error) {
+            console.error('Ошибка:', error);
+            document.getElementById('loadingRow').innerHTML =
+                `<td colspan="6" class="text-center text-danger">
+                    <i class="bi bi-exclamation-triangle"></i> ${error.message}
+                </td>`;
+        }
+    }
+
+
+    function displayBrands(brands) {
+        const tbody = document.getElementById('brandsTableBody');
+
+        if (brands.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        <i class="bi bi-building display-6"></i>
+                        <h5 class="mt-2">Брендов пока нет</h5>
+                        <p>Добавьте первый бренд</p>
+                    </td>
+                </tr>`;
+            return;
+        }
+
+
+        const sortedBrands = [...brands];
+        if (currentSort === 'name') {
+            sortedBrands.sort((a, b) => a.name.localeCompare(b.name));
+        } else if (currentSort === 'country') {
+            sortedBrands.sort((a, b) => {
+                const countryA = a.country || '';
+                const countryB = b.country || '';
+                return countryA.localeCompare(countryB);
+            });
+        }
+
+        let html = '';
+        sortedBrands.forEach(brand => {
+            const phoneCount = brand.phones ? brand.phones.length : 0;
+            const description = brand.description || 'Нет описания';
+            const shortDescription = description.length > 50 ?
+                description.substring(0, 50) + '...' : description;
+            const country = brand.country || 'Не указана';
+            const flagClass = getCountryFlagClass(country);
+
+            html += `
+                <tr id="brand-${brand.id}" class="brand-card">
+                    <td>${brand.id}</td>
+                    <td>
+                        <strong>${brand.name}</strong>
+                    </td>
+
+                    <td>${shortDescription}</td>
+
+                    <td>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button class="btn btn-outline-info" onclick="editBrand(${brand.id})">
+                                <i class="bi bi-pencil"></i> Редактировать
+                            </button>
+                            <button class="btn btn-outline-danger" onclick="deleteBrand(${brand.id}, '${brand.name.replace(/'/g, "\\'")}', ${phoneCount})">
+                                <i class="bi bi-trash"></i> Удалить
+                            </button>
+                        </div>
+                    </td>
+                </tr>`;
+        });
+
+        tbody.innerHTML = html;
+    }
+
+
+    async function searchBrands() {
+        const query = document.getElementById('searchInput').value.trim();
+
+        if (!query) {
+            displayBrands(allBrands);
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/v1/brands/search?query=${encodeURIComponent(query)}`);
+            if (response.ok) {
+                const filteredBrands = await response.json();
+                displayBrands(filteredBrands);
+                showMessage(`Найдено ${filteredBrands.length} брендов по запросу "${query}"`, 'info');
+            }
+        } catch (error) {
+            console.error('Ошибка поиска:', error);
+
+            const filteredBrands = allBrands.filter(brand =>
+                brand.name.toLowerCase().includes(query.toLowerCase()) ||
+                (brand.country && brand.country.toLowerCase().includes(query.toLowerCase())) ||
+                (brand.description && brand.description.toLowerCase().includes(query.toLowerCase()))
+            );
+            displayBrands(filteredBrands);
+            showMessage(`Найдено ${filteredBrands.length} брендов по запросу "${query}"`, 'info');
+        }
+    }
+
+    function clearSearch() {
+        document.getElementById('searchInput').value = '';
+        displayBrands(allBrands);
+    }
+
+
+    function sortByName() {
+        currentSort = 'name';
+        displayBrands(allBrands);
+        showMessage('Сортировка по названию', 'info');
+    }
+
+    function setupCharCounters() {
+        const descriptionInput = document.getElementById('description');
+        const charCount = document.getElementById('charCount');
+
+        descriptionInput.addEventListener('input', function() {
+            charCount.textContent = this.value.length;
+        });
+
+        const editDescriptionInput = document.getElementById('editDescription');
+        const editCharCount = document.getElementById('editCharCount');
+
+        editDescriptionInput.addEventListener('input', function() {
+            editCharCount.textContent = this.value.length;
+        });
+    }
+
+    async function addBrand(brandData) {
+        try {
+            const response = await fetch('/api/v1/brands', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(brandData)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.text();
+                let errorMessage = 'Ошибка создания бренда';
+
+                try {
+                    const errorJson = JSON.parse(errorData);
+                    errorMessage = errorJson.message || errorJson.error || errorMessage;
+                } catch (e) {
+                    errorMessage = errorData || `HTTP ${response.status}`;
+                }
+
+                throw new Error(errorMessage);
+            }
+
+            const newBrand = await response.json();
+            showMessage(`Бренд "${newBrand.name}" успешно создан!`);
+            loadBrands();
+            loadStats();
+            return newBrand;
+        } catch (error) {
+            console.error('Ошибка добавления бренда:', error);
+            showMessage(error.message, 'danger');
+            throw error;
+        }
+    }
+
+    async function editBrand(brandId) {
+        try {
+            const response = await fetch(`/api/v1/brands/${brandId}`);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const brand = await response.json();
+
+            document.getElementById('editBrandId').value = brand.id;
+            document.getElementById('editName').value = brand.name || '';
+            document.getElementById('editCountry').value = brand.country || '';
+            document.getElementById('editDescription').value = brand.description || '';
+
+            document.getElementById('editCharCount').textContent = (brand.description || '').length;
+
+
+            const phoneCount = brand.phones ? brand.phones.length : 0;
+            if (phoneCount > 0) {
+                document.getElementById('phoneCountAlert').style.display = 'block';
+                document.getElementById('phonesCount').textContent = phoneCount;
+            } else {
+                document.getElementById('phoneCountAlert').style.display = 'none';
+            }
+
+            const modal = new bootstrap.Modal(document.getElementById('editBrandModal'));
+            modal.show();
+        } catch (error) {
+            console.error('Ошибка:', error);
+            showMessage('Ошибка загрузки данных бренда: ' + error.message, 'danger');
+        }
+    }
+
+
+    async function deleteBrand(brandId, brandName, phoneCount) {
+        if (phoneCount > 0) {
+            showMessage(`Нельзя удалить бренд "${brandName}", так как в нём ${phoneCount} телефонов`, 'danger');
+            return;
+        }
+
+        if (!confirm(`Вы уверены, что хотите удалить бренд "${brandName}"?`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/v1/brands/${brandId}`, {
+                method: 'DELETE'
+            });
+
+            if (!response.ok) {
+                const errorData = await response.text();
+                let errorMessage = 'Ошибка удаления бренда';
+
+                try {
+                    const errorJson = JSON.parse(errorData);
+                    errorMessage = errorJson.message || errorJson.error || errorMessage;
+                } catch (e) {
+                    errorMessage = errorData || `HTTP ${response.status}`;
+                }
+
+                throw new Error(errorMessage);
+            }
+
+            showMessage(`Бренд "${brandName}" успешно удален!`);
+            loadBrands();
+            loadStats();
+        } catch (error) {
+            console.error('Ошибка удаления:', error);
+            showMessage('Ошибка удаления бренда: ' + error.message, 'danger');
+        }
+    }
+
+
+    async function updateBrand(brandId, brandData) {
+        try {
+            const response = await fetch(`/api/v1/brands/${brandId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(brandData)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.text();
+                let errorMessage = 'Ошибка обновления бренда';
+
+                try {
+                    const errorJson = JSON.parse(errorData);
+                    errorMessage = errorJson.message || errorJson.error || errorMessage;
+                } catch (e) {
+                    errorMessage = errorData || `HTTP ${response.status}`;
+                }
+
+                throw new Error(errorMessage);
+            }
+
+            const updatedBrand = await response.json();
+            showMessage(`Бренд "${updatedBrand.name}" успешно обновлен!`);
+            loadBrands();
+            return updatedBrand;
+        } catch (error) {
+            console.error('Ошибка обновления:', error);
+            showMessage(error.message, 'danger');
+            throw error;
+        }
+    }
+
+
+    document.getElementById('addBrandForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const formData = new FormData(e.target);
+        const brandData = {
+            name: formData.get('name'),
+            country: formData.get('country') || '',
+            description: formData.get('description') || ''
+        };
+
+
+        if (!brandData.name || brandData.name.trim().length === 0) {
+            showMessage('Название бренда обязательно', 'danger');
+            return;
+        }
+
+        try {
+            await addBrand(brandData);
+            const modal = bootstrap.Modal.getInstance(document.getElementById('addBrandModal'));
+            modal.hide();
+            e.target.reset();
+            document.getElementById('charCount').textContent = '0';
+        } catch (error) {
+
+        }
+    });
+
+    document.getElementById('editBrandForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const brandId = document.getElementById('editBrandId').value;
+        const formData = new FormData(e.target);
+        const brandData = {
+            name: formData.get('name'),
+            country: formData.get('country') || '',
+            description: formData.get('description') || ''
+        };
+
+
+        if (!brandData.name || brandData.name.trim().length === 0) {
+            showMessage('Название бренда обязательно', 'danger');
+            return;
+        }
+
+        try {
+            await updateBrand(brandId, brandData);
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editBrandModal'));
+            modal.hide();
+        } catch (error) {
+
+        }
+    });
+
+
+    document.getElementById('searchInput').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            searchBrands();
+        }
+    });
+
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadBrands();
+        loadStats();
+        setupCharCounters();
+
+
+        document.getElementById('addBrandModal').addEventListener('hidden.bs.modal', function () {
+            document.getElementById('addBrandForm').reset();
+            document.getElementById('charCount').textContent = '0';
+        });
+    });
+</script>
+</body>
+</html>
